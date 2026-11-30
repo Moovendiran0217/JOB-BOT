@@ -40,7 +40,7 @@ UA = {"User-Agent": "devops-job-alert-bot/1.0"}
 
 def get_json(url):
     req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=12) as r:
+    with urllib.request.urlopen(req, timeout=20) as r:
         return json.loads(r.read().decode())
 
 
