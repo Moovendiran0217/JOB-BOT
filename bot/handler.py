@@ -4,7 +4,7 @@ Every few minutes: read public job-board feeds, keep the roles in roles.txt at t
 and send each new one to Telegram exactly once.
 Uses only the Python standard library plus boto3, which the AWS Lambda runtime already includes.
 """
-import json, os, re, time, urllib.request, urllib.parse
+import json, os, re, time, urllib.error, urllib.request, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 import email_bridge
 
@@ -32,7 +32,8 @@ CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 ADZUNA_APP_ID = os.environ.get("ADZUNA_APP_ID", "")      # optional: free key from developer.adzuna.com
 ADZUNA_APP_KEY = os.environ.get("ADZUNA_APP_KEY", "")
 ADZUNA_EVERY_MINUTES = int(os.environ.get("ADZUNA_EVERY_MINUTES", "15"))
-SCHEDULE_MINUTES = int(os.environ.get("SCHEDULE_MINUTES", "5"))   # how often EventBridge runs the bot
+SCHEDULE_MINUTES = int(os.environ.get("SCHEDULE_MINUTES", "5"))
+WORKDAY_EVERY_MINUTES = int(os.environ.get("WORKDAY_EVERY_MINUTES", "15"))   # Workday rate-limits bursts   # how often EventBridge runs the bot
 MAX_AGE_DAYS = int(os.environ.get("MAX_AGE_DAYS", "1"))   # skip reposts and old jobs
 UA = {"User-Agent": "devops-job-alert-bot/1.0"}
 
@@ -88,6 +89,26 @@ def smartrecruiters(c):
         offset += 100
         if offset >= d.get("totalFound", 0) or offset >= 1000:
             return out
+
+
+def due(every, now=None):
+    minute = int((time.time() if now is None else now) // 60)
+    return minute % every < SCHEDULE_MINUTES
+
+
+def workday_post(url, body):
+    """POST to Workday, waiting and retrying once if it says 'too many requests'."""
+    for attempt in range(2):
+        req = urllib.request.Request(url, data=body, method="POST",
+                                     headers=dict(UA, **{"Content-Type": "application/json", "Accept": "application/json"}))
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                return json.loads(r.read().decode())
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and attempt == 0:
+                time.sleep(3)
+                continue
+            raise
 
 
 def adzuna_due(now=None):
@@ -148,10 +169,8 @@ def workday(c):
     out, seen_paths = [], set()
     for role in ROLES:
         body = json.dumps({"appliedFacets": {}, "limit": 20, "offset": 0, "searchText": role}).encode()
-        req = urllib.request.Request(f"{base}/jobs", data=body, method="POST",
-                                     headers=dict(UA, **{"Content-Type": "application/json", "Accept": "application/json"}))
-        with urllib.request.urlopen(req, timeout=15) as r:
-            d = json.loads(r.read().decode())
+        d = workday_post(f"{base}/jobs", body)
+        time.sleep(0.5)                       # space out searches to the same site
         for j in d.get("jobPostings", []):
             path = j.get("externalPath", "")
             if not path or path in seen_paths:
@@ -286,8 +305,14 @@ def lambda_handler(event=None, context=None, dry_run=False):
     companies = json.load(open(os.path.join(HERE, "companies.json")))["companies"]
     if adzuna_due():
         companies = companies + [{"name": "Adzuna (job boards and company sites)", "ats": "adzuna", "slug": "in"}]
+    workday_cos = [c for c in companies if c["ats"] == "workday"]
+    other_cos = [c for c in companies if c["ats"] != "workday"]
+    if not dry_run and not due(WORKDAY_EVERY_MINUTES):
+        workday_cos = []                      # Workday only every WORKDAY_EVERY_MINUTES
     with ThreadPoolExecutor(max_workers=12) as pool:
-        results = list(pool.map(fetch_company, companies))
+        results = list(pool.map(fetch_company, other_cos))
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        results += list(pool.map(fetch_company, workday_cos))
 
     t = None if dry_run else table()
     sent, errors, matched = 0, [], 0
@@ -321,7 +346,7 @@ def lambda_handler(event=None, context=None, dry_run=False):
         except Exception as e:
             errors.append(f"email: {type(e).__name__}: {e}")
 
-    summary = {"companies": len(companies), "matched": matched, "sent": sent, "errors": errors}
+    summary = {"companies": len(results), "matched": matched, "sent": sent, "errors": errors}
     print(json.dumps(summary))
     return summary
 
