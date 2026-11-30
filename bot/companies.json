@@ -1,0 +1,19 @@
+{
+  "_help": "Add companies here. ats = greenhouse | lever | ashby | smartrecruiters. slug = the company's id in that system's careers URL.",
+  "companies": [
+    { "name": "GitLab",      "ats": "greenhouse",      "slug": "gitlab" },
+    { "name": "Datadog",     "ats": "greenhouse",      "slug": "datadog" },
+    { "name": "Druva",       "ats": "greenhouse",      "slug": "druva" },
+    { "name": "Groww",       "ats": "greenhouse",      "slug": "groww" },
+    { "name": "CRED",        "ats": "lever",           "slug": "cred" },
+    { "name": "Zeta",        "ats": "lever",           "slug": "zeta" },
+    { "name": "Paytm",       "ats": "lever",           "slug": "paytm" },
+    { "name": "Meesho",      "ats": "lever",           "slug": "meesho" },
+    { "name": "Atlan",       "ats": "ashby",           "slug": "atlan" },
+    { "name": "Sarvam AI",   "ats": "ashby",           "slug": "sarvam" },
+    { "name": "Composio",    "ats": "ashby",           "slug": "composio" },
+    { "name": "Freshworks",  "ats": "smartrecruiters", "slug": "Freshworks" },
+    { "name": "ServiceNow",  "ats": "smartrecruiters", "slug": "ServiceNow" },
+    { "name": "Swiggy",      "ats": "smartrecruiters", "slug": "Swiggy" }
+  ]
+}

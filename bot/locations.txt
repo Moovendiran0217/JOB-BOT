@@ -1,0 +1,7 @@
+# Locations to alert on, one per line (not case-sensitive).
+# A job matches when its location contains any line below.
+# Add both spellings when a city has two names.
+Chennai
+Bangalore
+Bengaluru
+Coimbatore

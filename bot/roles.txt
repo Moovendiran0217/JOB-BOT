@@ -1,0 +1,6 @@
+# Job titles to alert on, one per line (not case-sensitive).
+# A job matches when its title contains any line below.
+# "DevOps Engineer" also matches "Senior DevOps Engineer" and "DevOps Engineer II".
+Associate DevOps Engineer
+DevOps Engineer
+Cloud Engineer
