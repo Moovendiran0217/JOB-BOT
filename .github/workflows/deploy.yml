@@ -1,0 +1,47 @@
+name: Deploy job bot
+
+on:
+  push:
+    branches: [main]
+    paths: ["bot/**", ".github/workflows/deploy.yml"]
+  workflow_dispatch:
+
+# OIDC: GitHub gets short-lived AWS credentials; no access keys are stored anywhere
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ap-south-1
+  FUNCTION_NAME: jobbot
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check the code
+        run: |
+          python3 -m py_compile bot/handler.py
+          python3 -c "import json; json.load(open('bot/companies.json'))"
+          test -s bot/roles.txt && test -s bot/locations.txt
+
+      - name: Dry run against the live job feeds
+        run: python3 bot/handler.py
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Package
+        run: cd bot && zip -r ../bot.zip . -x "__pycache__/*"
+
+      - name: Update Lambda code
+        run: |
+          aws lambda update-function-code --function-name "$FUNCTION_NAME" --zip-file fileb://bot.zip > /dev/null
+          aws lambda wait function-updated --function-name "$FUNCTION_NAME"
+          echo "Deployed $(git rev-parse --short HEAD) to $FUNCTION_NAME"

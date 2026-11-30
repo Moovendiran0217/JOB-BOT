@@ -3,8 +3,8 @@
 Sends a Telegram message within about 5 minutes of a company publishing a matching job.
 
 ```
-EventBridge Scheduler (every 5 min) ──► Lambda (Python) ──► public job feeds
-                                            │                (Greenhouse, Lever, Ashby, SmartRecruiters)
+EventBridge Scheduler (every 5 min) ──► Lambda (Python) ──► 126 company career sites (Greenhouse, Lever, Ashby, SmartRecruiters, Workday)
+                                            │           └──► Adzuna India search, every 15 min (optional)
                                             ├──► DynamoDB: remembers jobs already sent
                                             └──► Telegram: one message per new job
 
@@ -17,7 +17,9 @@ git push ──► GitHub Actions ──(OIDC, no keys)──► updates the Lam
 |---|---|
 | `bot/roles.txt` | Job titles to alert on, one per line |
 | `bot/locations.txt` | Cities to alert on, one per line |
-| `bot/companies.json` | Companies to watch |
+| `bot/companies.json` | Companies to watch (126 to start) |
+| `bot/email_bridge.py` | Reads portal alert emails (Part E) |
+| `tools/find_company.py` | Looks up a company and prints the line to add to `companies.json` |
 
 Change a file, commit, push to `main`: GitHub Actions deploys it to Lambda in about a minute.
 
@@ -66,7 +68,7 @@ If the result is `{"ok":true,"result":[]}`:
 2. Lambda → Create function → name `jobbot`, runtime **Python 3.12**, existing role `jobbot-lambda-role`.
 3. Code → Upload from → .zip file → `bot.zip`.
 4. Runtime settings → Handler `handler.lambda_handler`.
-5. Configuration → General → Timeout **1 min**, memory **128 MB**.
+5. Configuration → General → Timeout **2 min**, memory **512 MB** (126 companies are read in parallel; still inside the free tier).
 6. Configuration → Environment variables:
    | Key | Value |
    |---|---|
@@ -117,6 +119,115 @@ Repo → Settings → Secrets and variables → Actions → **Variables** tab �
 
 **C5. Test**
 Repo → Actions → **Deploy job bot** → Run workflow. All steps green means the Lambda now runs your latest code.
+
+## Adding companies (towards 500+)
+
+```bash
+python3 tools/find_company.py stripe "pure storage" razorpay
+python3 tools/find_company.py https://hitachi.wd1.myworkdayjobs.com/hitachi
+```
+
+- For a company name, the tool checks Greenhouse, Lever, Ashby and SmartRecruiters and prints a ready line.
+- For Workday companies, open their careers page, go to the job list, copy the link (it contains `myworkdayjobs.com`) and pass it to the tool.
+- Paste the printed line into `bot/companies.json`, commit and push.
+- Companies on other systems (Oracle, SuccessFactors, Taleo, their own sites) can't be added this way; Adzuna (Part D) covers many of their postings.
+
+## Part D. Adzuna: many more Indian companies and job boards (optional, free)
+
+1. Go to **developer.adzuna.com** → sign up → create an application.
+2. Copy the **App ID** and **App Key**.
+3. Lambda → Configuration → Environment variables → add:
+   | Key | Value |
+   |---|---|
+   | `ADZUNA_APP_ID` | your App ID |
+   | `ADZUNA_APP_KEY` | your App Key |
+   | `ADZUNA_EVERY_MINUTES` | `15` (raise to `30` if Adzuna ever returns rate-limit errors) |
+4. Lambda → Test. Adzuna runs only on runs whose minute falls in its slot (0, 15, 30, 45), so check the logs over the next 15 minutes for `Adzuna` in the results.
+
+Adzuna uses the same `roles.txt` and `locations.txt` as everything else. Its first search only remembers existing jobs, like the company feeds.
+
+## Part E. LinkedIn, Naukri, Indeed, Foundit, Instahyre alerts in Telegram (optional)
+
+The bot never logs in to these sites. It reads the **job-alert emails they send you**, picks out the jobs, filters them with `roles.txt` and `locations.txt`, and sends new ones to Telegram.
+
+**How fast:** as fast as each portal emails you. Their mobile-app push alerts are usually quicker, so keep those on too.
+
+**What the bot filters out:**
+- Jobs whose title isn't in `roles.txt`, or whose city isn't in `locations.txt`
+- Jobs it has already sent (a repost of a job you've seen won't come again)
+- Old Naukri jobs: Naukri job links start with the posting date, so anything older than `MAX_AGE_DAYS` is dropped
+
+### E1. Set the portal alerts to "new jobs only"
+
+| Portal | Steps |
+|---|---|
+| LinkedIn | Jobs → search `DevOps Engineer` → location `Chennai` → **Date posted: Past 24 hours** → **Sort by: Most recent** → **Set alert**. Repeat for Bangalore, Coimbatore and `Cloud Engineer`. Then Jobs → Manage job alerts → email **on** |
+| Naukri | Search with filters → **Freshness: Last 1 day** → **Create Job Alert** → email on |
+| Indeed | Search → **Date posted: Last 24 hours** → sort by **date** → **Get new jobs for this search** |
+| Foundit, Instahyre | Search with your role and city → create a job alert with email on |
+
+### E2. Gmail App Password
+
+Safest: use a **separate Gmail account** just for job alerts (point the portal alerts there, or forward them there with a Gmail filter). The App Password can read the whole mailbox it belongs to.
+
+1. Google Account → Security → turn on **2-Step Verification**.
+2. Google Account → search **App passwords** → create one named `jobbot` → copy the 16-character password.
+
+### E3. Lambda environment variables
+
+| Key | Value |
+|---|---|
+| `GMAIL_ADDRESS` | the Gmail address that receives the alerts |
+| `GMAIL_APP_PASSWORD` | the 16-character App Password (no spaces) |
+| `EMAIL_LOOKBACK_DAYS` | `2` |
+
+The first run only remembers the alert emails already in the inbox; after that, each new alert email's matching jobs go to Telegram. The bot only searches emails from linkedin.com, naukri.com, indeed.com, foundit.in and instahyre.com, opens them read-only, and never marks them as read.
+
+To stop: delete `GMAIL_APP_PASSWORD` from Lambda and revoke the App Password in your Google Account.
+
+## Part F. Portal notifications on your phone (do this once)
+
+These push alerts are the fastest way to hear about LinkedIn and Naukri jobs. Use the same roles and cities as `roles.txt` and `locations.txt`.
+
+**LinkedIn (app)**
+1. Jobs → search `DevOps Engineer` → location `Chennai`.
+2. Filters: **Date posted: Past 24 hours**, **Sort by: Most recent**, Experience level: Associate / Mid-Senior.
+3. Turn on **Set alert** (job alert).
+4. Repeat for `Bangalore` and `Coimbatore`, then for `Cloud Engineer` and `Associate DevOps Engineer`.
+5. Me → Settings → Notifications → **Searching for a job** → Job alerts → **Push on**, Email on.
+6. Profile → Open to work → job titles and locations filled in (recruiters only).
+
+**Naukri (app)**
+1. Search `DevOps Engineer` → Location `Chennai, Bangalore, Coimbatore` → Experience `3` → Freshness **Last 1 day**.
+2. **Create Job Alert** (save the search) → email on.
+3. Profile → Settings → Notifications → job alerts and recruiter messages **on**; allow notifications for the Naukri app in phone settings.
+4. Update your profile (even one word) 2 to 3 times a week so you appear in recruiter searches.
+
+**Indeed (app)**
+1. Search `DevOps Engineer`, location `Chennai` → Date posted **Last 24 hours** → sort by **Date**.
+2. **Get new jobs for this search** → notifications and email on. Repeat for your other cities and roles.
+
+**Foundit, Instahyre, Hirist**
+Search your role and city → create a job alert → turn on app and email notifications.
+
+**Phone settings (Android)**
+Settings → Apps → LinkedIn / Naukri / Telegram → Notifications **allowed**, Battery **Unrestricted**. Without this, alerts can arrive late.
+
+**Telegram bot chat**
+Pin the bot chat, give it its own notification sound, and make sure it isn't muted.
+
+## All Lambda environment variables
+
+| Key | Required | Value |
+|---|---|---|
+| `TABLE_NAME` | yes | `jobbot-seen` |
+| `TELEGRAM_BOT_TOKEN` | yes | from @BotFather |
+| `TELEGRAM_CHAT_ID` | yes | your id from @userinfobot |
+| `MAX_AGE_DAYS` | no | `1` (default): skip jobs posted more than about a day ago |
+| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | no | Part D |
+| `ADZUNA_EVERY_MINUTES` | no | `15` |
+| `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | no | Part E |
+| `EMAIL_LOOKBACK_DAYS` | no | `2` |
 
 ## Daily use
 

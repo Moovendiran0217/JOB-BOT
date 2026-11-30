@@ -6,11 +6,12 @@ Uses only the Python standard library plus boto3, which the AWS Lambda runtime a
 """
 import json, os, re, time, urllib.request, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
+import email_bridge
 
 # ---------- What counts as a match ----------
 # Roles and locations live in roles.txt and locations.txt next to this file (one per line).
 # Titles containing these words are always skipped, even if a role matches.
-TITLE_EXCLUDE = re.compile(r"\b(intern|internship|principal|staff|director|manager|head|vp)\b", re.I)
+TITLE_EXCLUDE = re.compile(r"\b(intern|internship|principal|staff|director|manager|head|vp|vice president)\b", re.I)
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -22,10 +23,17 @@ def read_list(name):
 
 ROLES = read_list("roles.txt")
 LOCATIONS = read_list("locations.txt")
+# whole-word match: "Cloud Engineer" matches "Senior Cloud Engineer II" but not "Cloud Engineering Lead"
+ROLE_PATTERNS = [re.compile(r"(?<![a-z])" + r"\s+".join(map(re.escape, r.split())) + r"(?![a-z])") for r in ROLES]
 
 TABLE = os.environ.get("TABLE_NAME", "")
 BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
+ADZUNA_APP_ID = os.environ.get("ADZUNA_APP_ID", "")      # optional: free key from developer.adzuna.com
+ADZUNA_APP_KEY = os.environ.get("ADZUNA_APP_KEY", "")
+ADZUNA_EVERY_MINUTES = int(os.environ.get("ADZUNA_EVERY_MINUTES", "15"))
+SCHEDULE_MINUTES = int(os.environ.get("SCHEDULE_MINUTES", "5"))   # how often EventBridge runs the bot
+MAX_AGE_DAYS = int(os.environ.get("MAX_AGE_DAYS", "1"))   # skip reposts and old jobs
 UA = {"User-Agent": "devops-job-alert-bot/1.0"}
 
 
@@ -40,7 +48,7 @@ def greenhouse(c):
     d = get_json(f"https://boards-api.greenhouse.io/v1/boards/{c['slug']}/jobs")
     return [dict(id=f"gh:{c['slug']}:{j['id']}", title=j["title"],
                  location=(j.get("location") or {}).get("name", ""),
-                 url=j["absolute_url"], posted=j.get("updated_at", "")[:10])
+                 url=j["absolute_url"], posted=(j.get("first_published") or j.get("updated_at") or "")[:10])
             for j in d.get("jobs", [])]
 
 
@@ -82,19 +90,116 @@ def smartrecruiters(c):
             return out
 
 
-READERS = {"greenhouse": greenhouse, "lever": lever, "ashby": ashby, "smartrecruiters": smartrecruiters}
+def adzuna_due(now=None):
+    """Adzuna's free tier is rate-limited, so search it less often than the company feeds."""
+    if not (ADZUNA_APP_ID and ADZUNA_APP_KEY):
+        return False
+    minute = int((time.time() if now is None else now) // 60)
+    return minute % ADZUNA_EVERY_MINUTES < SCHEDULE_MINUTES
+
+
+def adzuna():
+    """Search Adzuna India: one request per location, newest first, last 2 days."""
+    words = " ".join(sorted({w for r in ROLES for w in r.split() if w not in ("engineer", "associate")}))
+    out = []
+    for loc in LOCATIONS:
+        q = urllib.parse.urlencode({
+            "app_id": ADZUNA_APP_ID, "app_key": ADZUNA_APP_KEY, "results_per_page": 50,
+            "what_or": words, "where": loc, "max_days_old": MAX_AGE_DAYS, "sort_by": "date",
+        })
+        d = get_json(f"https://api.adzuna.com/v1/api/jobs/in/search/1?{q}")
+        for j in d.get("results", []):
+            out.append(dict(
+                id=f"az:{j['id']}",
+                title=re.sub(r"<[^>]+>", "", j.get("title", "")),
+                location=(j.get("location") or {}).get("display_name", ""),
+                url=j.get("redirect_url", ""),
+                posted=(j.get("created") or "")[:10],
+                company=(j.get("company") or {}).get("display_name", "Unknown company"),
+            ))
+    seen_ids, unique = set(), []
+    for j in out:                     # Bangalore and Bengaluru can return the same job twice
+        if j["id"] not in seen_ids:
+            seen_ids.add(j["id"])
+            unique.append(j)
+    return unique
+
+
+def workday_age_date(posted_on):
+    """Turn Workday's 'Posted 3 Days Ago' into a YYYY-MM-DD date."""
+    t = (posted_on or "").lower()
+    if "today" in t:
+        days = 0
+    elif "yesterday" in t:
+        days = 1
+    else:
+        m = re.search(r"(\d+)\+?\s+day", t)
+        days = int(m.group(1)) + (1 if "+" in t else 0) if m else 0
+    return time.strftime("%Y-%m-%d", time.gmtime(time.time() - days * 86400))
+
+
+def workday(c):
+    """Workday careers sites: search each role, newest results first."""
+    base = f"https://{c['host']}/wday/cxs/{c['tenant']}/{c['site']}"
+    if "myworkdaysite.com" in c["host"]:
+        page = f"https://{c['host']}/en-US/recruiting/{c['tenant']}/{c['site']}"
+    else:
+        page = f"https://{c['host']}/en-US/{c['site']}"
+    out, seen_paths = [], set()
+    for role in ROLES:
+        body = json.dumps({"appliedFacets": {}, "limit": 20, "offset": 0, "searchText": role}).encode()
+        req = urllib.request.Request(f"{base}/jobs", data=body, method="POST",
+                                     headers=dict(UA, **{"Content-Type": "application/json", "Accept": "application/json"}))
+        with urllib.request.urlopen(req, timeout=15) as r:
+            d = json.loads(r.read().decode())
+        for j in d.get("jobPostings", []):
+            path = j.get("externalPath", "")
+            if not path or path in seen_paths:
+                continue
+            seen_paths.add(path)
+            loc = j.get("locationsText", "")
+            if re.search(r"\d+\s+locations", loc, re.I) and any(x in j.get("title", "").lower() for x in ROLES):
+                try:   # several locations: read the job page to see which ones
+                    with urllib.request.urlopen(urllib.request.Request(base + path, headers=dict(UA, Accept="application/json")), timeout=15) as r2:
+                        info = json.loads(r2.read().decode()).get("jobPostingInfo", {})
+                    loc = ", ".join(filter(None, [info.get("location", "")] + info.get("additionalLocations", [])))
+                except Exception:
+                    pass
+            ref = (j.get("bulletFields") or [path])[0]
+            out.append(dict(id=f"wd:{c['tenant']}:{ref}", title=j.get("title", ""), location=loc,
+                            url=page + path, posted=workday_age_date(j.get("postedOn"))))
+    return out
+
+
+READERS = {"greenhouse": greenhouse, "workday": workday, "lever": lever, "ashby": ashby, "smartrecruiters": smartrecruiters}
+
+
+def fresh(job):
+    """True when the job was first posted within MAX_AGE_DAYS (or has no date to check)."""
+    d = (job.get("posted") or "")[:10]
+    if len(d) != 10:
+        return True
+    try:
+        age = time.time() - time.mktime(time.strptime(d, "%Y-%m-%d"))
+    except ValueError:
+        return True
+    return age <= (MAX_AGE_DAYS + 1) * 86400
 
 
 def matches(job):
+    if not fresh(job):
+        return False
     title = " ".join(job["title"].lower().split())
     location = (job["location"] or "").lower()
-    return (any(r in title for r in ROLES)
+    return (any(p.search(title) for p in ROLE_PATTERNS)
             and not TITLE_EXCLUDE.search(title)
             and any(l in location for l in LOCATIONS))
 
 
 def fetch_company(c):
     try:
+        if c["ats"] == "adzuna":
+            return c, [j for j in adzuna() if matches(j)], None
         jobs = READERS[c["ats"]](c)
         return c, [dict(j, company=c["name"]) for j in jobs if matches(j)], None
     except Exception as e:          # one broken feed must not stop the others
@@ -141,10 +246,47 @@ def notify(job, errors):
         return False
 
 
+# ---------- Portal alert emails (LinkedIn, Naukri, Indeed, Foundit, Instahyre) ----------
+def email_job_matches(job):
+    """Role and freshness must match. Location must appear near the job in the email."""
+    title = " ".join(job["title"].lower().split())
+    if not any(p.search(title) for p in ROLE_PATTERNS) or TITLE_EXCLUDE.search(title) or not fresh(job):
+        return False
+    context = job["location"].lower()
+    hits = [l for l in LOCATIONS if l in context]
+    if not hits:
+        return False
+    job["location"] = ", ".join(dict.fromkeys(h.title() for h in hits))
+    return True
+
+
+def process_emails(t, errors):
+    first_run = not seen(t, "seeded:email")
+    sent = matched = 0
+    for mid, received, subject, html in email_bridge.fetch_alert_emails(lambda k: seen(t, k)):
+        for j in email_bridge.jobs_from_html(html, received):
+            if not email_job_matches(j):
+                continue
+            matched += 1
+            if seen(t, j["id"]):
+                continue
+            if not first_run:
+                if not notify(j, errors):
+                    continue
+                sent += 1
+            remember(t, j["id"])
+        remember(t, f"msg:{mid}")
+    if first_run:
+        remember(t, "seeded:email")
+    return sent, matched
+
+
 # ---------- Entry point ----------
 def lambda_handler(event=None, context=None, dry_run=False):
     companies = json.load(open(os.path.join(HERE, "companies.json")))["companies"]
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    if adzuna_due():
+        companies = companies + [{"name": "Adzuna (job boards and company sites)", "ats": "adzuna", "slug": "in"}]
+    with ThreadPoolExecutor(max_workers=12) as pool:
         results = list(pool.map(fetch_company, companies))
 
     t = None if dry_run else table()
@@ -158,7 +300,7 @@ def lambda_handler(event=None, context=None, dry_run=False):
             for j in jobs:
                 print(f"[match] {j['company']} | {j['title']} | {j['location']} | {j['url']}")
             continue
-        marker = f"seeded:{c['ats']}:{c['slug']}"
+        marker = f"seeded:{c['ats']}:{c.get('slug') or c.get('tenant') or c['name']}"
         first_run = not seen(t, marker)
         for j in jobs:
             if seen(t, j["id"]):
@@ -170,6 +312,14 @@ def lambda_handler(event=None, context=None, dry_run=False):
             remember(t, j["id"])
         if first_run:
             remember(t, marker)
+
+    if email_bridge.enabled() and not dry_run:
+        try:
+            s_mail, m_mail = process_emails(t, errors)
+            sent += s_mail
+            matched += m_mail
+        except Exception as e:
+            errors.append(f"email: {type(e).__name__}: {e}")
 
     summary = {"companies": len(companies), "matched": matched, "sent": sent, "errors": errors}
     print(json.dumps(summary))

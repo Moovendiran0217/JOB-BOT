@@ -1,19 +1,701 @@
 {
-  "_help": "Add companies here. ats = greenhouse | lever | ashby | smartrecruiters. slug = the company's id in that system's careers URL.",
+  "_help": "Add companies here. ats = greenhouse | lever | ashby | smartrecruiters (use slug) or workday (use host, tenant, site). Use tools/find_company.py to look companies up.",
   "companies": [
-    { "name": "GitLab",      "ats": "greenhouse",      "slug": "gitlab" },
-    { "name": "Datadog",     "ats": "greenhouse",      "slug": "datadog" },
-    { "name": "Druva",       "ats": "greenhouse",      "slug": "druva" },
-    { "name": "Groww",       "ats": "greenhouse",      "slug": "groww" },
-    { "name": "CRED",        "ats": "lever",           "slug": "cred" },
-    { "name": "Zeta",        "ats": "lever",           "slug": "zeta" },
-    { "name": "Paytm",       "ats": "lever",           "slug": "paytm" },
-    { "name": "Meesho",      "ats": "lever",           "slug": "meesho" },
-    { "name": "Atlan",       "ats": "ashby",           "slug": "atlan" },
-    { "name": "Sarvam AI",   "ats": "ashby",           "slug": "sarvam" },
-    { "name": "Composio",    "ats": "ashby",           "slug": "composio" },
-    { "name": "Freshworks",  "ats": "smartrecruiters", "slug": "Freshworks" },
-    { "name": "ServiceNow",  "ats": "smartrecruiters", "slug": "ServiceNow" },
-    { "name": "Swiggy",      "ats": "smartrecruiters", "slug": "Swiggy" }
+    {
+      "name": "Amplitude",
+      "ats": "ashby",
+      "slug": "amplitude"
+    },
+    {
+      "name": "Apollo",
+      "ats": "ashby",
+      "slug": "apollo"
+    },
+    {
+      "name": "Applied",
+      "ats": "ashby",
+      "slug": "applied"
+    },
+    {
+      "name": "Atlan",
+      "ats": "ashby",
+      "slug": "atlan"
+    },
+    {
+      "name": "Benchling",
+      "ats": "ashby",
+      "slug": "benchling"
+    },
+    {
+      "name": "Composio",
+      "ats": "ashby",
+      "slug": "composio"
+    },
+    {
+      "name": "Headout",
+      "ats": "ashby",
+      "slug": "headout"
+    },
+    {
+      "name": "Kong",
+      "ats": "ashby",
+      "slug": "kong"
+    },
+    {
+      "name": "Notion",
+      "ats": "ashby",
+      "slug": "notion"
+    },
+    {
+      "name": "Redis",
+      "ats": "ashby",
+      "slug": "redis"
+    },
+    {
+      "name": "Sarvam AI",
+      "ats": "ashby",
+      "slug": "sarvam"
+    },
+    {
+      "name": "Signoz",
+      "ats": "ashby",
+      "slug": "signoz"
+    },
+    {
+      "name": "Snowflake",
+      "ats": "ashby",
+      "slug": "snowflake"
+    },
+    {
+      "name": "Tekion",
+      "ats": "ashby",
+      "slug": "tekion"
+    },
+    {
+      "name": "Temporal",
+      "ats": "ashby",
+      "slug": "temporal"
+    },
+    {
+      "name": "Thoughtworks",
+      "ats": "ashby",
+      "slug": "thoughtworks"
+    },
+    {
+      "name": "Uipath",
+      "ats": "ashby",
+      "slug": "uipath"
+    },
+    {
+      "name": "Zapier",
+      "ats": "ashby",
+      "slug": "zapier"
+    },
+    {
+      "name": "Airbnb",
+      "ats": "greenhouse",
+      "slug": "airbnb"
+    },
+    {
+      "name": "Anaplan",
+      "ats": "greenhouse",
+      "slug": "anaplan"
+    },
+    {
+      "name": "Appian",
+      "ats": "greenhouse",
+      "slug": "appian"
+    },
+    {
+      "name": "Appsflyer",
+      "ats": "greenhouse",
+      "slug": "appsflyer"
+    },
+    {
+      "name": "Aviatrix",
+      "ats": "greenhouse",
+      "slug": "aviatrix"
+    },
+    {
+      "name": "Bitgo",
+      "ats": "greenhouse",
+      "slug": "bitgo"
+    },
+    {
+      "name": "Bloomreach",
+      "ats": "greenhouse",
+      "slug": "bloomreach"
+    },
+    {
+      "name": "Celonis",
+      "ats": "greenhouse",
+      "slug": "celonis"
+    },
+    {
+      "name": "Coinbase",
+      "ats": "greenhouse",
+      "slug": "coinbase"
+    },
+    {
+      "name": "Commvault",
+      "ats": "greenhouse",
+      "slug": "commvault"
+    },
+    {
+      "name": "Coursera",
+      "ats": "greenhouse",
+      "slug": "coursera"
+    },
+    {
+      "name": "Databricks",
+      "ats": "greenhouse",
+      "slug": "databricks"
+    },
+    {
+      "name": "Datadog",
+      "ats": "greenhouse",
+      "slug": "datadog"
+    },
+    {
+      "name": "Deliveroo",
+      "ats": "greenhouse",
+      "slug": "deliveroo"
+    },
+    {
+      "name": "DevRev",
+      "ats": "greenhouse",
+      "slug": "devrev"
+    },
+    {
+      "name": "Druva",
+      "ats": "greenhouse",
+      "slug": "druva"
+    },
+    {
+      "name": "Duolingo",
+      "ats": "greenhouse",
+      "slug": "duolingo"
+    },
+    {
+      "name": "Elastic",
+      "ats": "greenhouse",
+      "slug": "elastic"
+    },
+    {
+      "name": "Figma",
+      "ats": "greenhouse",
+      "slug": "figma"
+    },
+    {
+      "name": "Fivetran",
+      "ats": "greenhouse",
+      "slug": "fivetran"
+    },
+    {
+      "name": "Flexport",
+      "ats": "greenhouse",
+      "slug": "flexport"
+    },
+    {
+      "name": "GitLab",
+      "ats": "greenhouse",
+      "slug": "gitlab"
+    },
+    {
+      "name": "Grafana Labs",
+      "ats": "greenhouse",
+      "slug": "grafanalabs"
+    },
+    {
+      "name": "Groww",
+      "ats": "greenhouse",
+      "slug": "groww"
+    },
+    {
+      "name": "HackerRank",
+      "ats": "greenhouse",
+      "slug": "hackerrank"
+    },
+    {
+      "name": "HighRadius",
+      "ats": "greenhouse",
+      "slug": "highradius"
+    },
+    {
+      "name": "Hootsuite",
+      "ats": "greenhouse",
+      "slug": "hootsuite"
+    },
+    {
+      "name": "JFrog",
+      "ats": "greenhouse",
+      "slug": "jfrog"
+    },
+    {
+      "name": "Launchdarkly",
+      "ats": "greenhouse",
+      "slug": "launchdarkly"
+    },
+    {
+      "name": "Mixpanel",
+      "ats": "greenhouse",
+      "slug": "mixpanel"
+    },
+    {
+      "name": "MongoDB",
+      "ats": "greenhouse",
+      "slug": "mongodb"
+    },
+    {
+      "name": "Netskope",
+      "ats": "greenhouse",
+      "slug": "netskope"
+    },
+    {
+      "name": "New Relic",
+      "ats": "greenhouse",
+      "slug": "newrelic"
+    },
+    {
+      "name": "Okta",
+      "ats": "greenhouse",
+      "slug": "okta"
+    },
+    {
+      "name": "OneTrust",
+      "ats": "greenhouse",
+      "slug": "onetrust"
+    },
+    {
+      "name": "Pubmatic",
+      "ats": "greenhouse",
+      "slug": "pubmatic"
+    },
+    {
+      "name": "Pure Storage",
+      "ats": "greenhouse",
+      "slug": "purestorage"
+    },
+    {
+      "name": "Roblox",
+      "ats": "greenhouse",
+      "slug": "roblox"
+    },
+    {
+      "name": "Rubrik",
+      "ats": "greenhouse",
+      "slug": "rubrik"
+    },
+    {
+      "name": "Samsara",
+      "ats": "greenhouse",
+      "slug": "samsara"
+    },
+    {
+      "name": "Scale AI",
+      "ats": "greenhouse",
+      "slug": "scaleai"
+    },
+    {
+      "name": "Starburst",
+      "ats": "greenhouse",
+      "slug": "starburst"
+    },
+    {
+      "name": "Stripe",
+      "ats": "greenhouse",
+      "slug": "stripe"
+    },
+    {
+      "name": "Sumo Logic",
+      "ats": "greenhouse",
+      "slug": "sumologic"
+    },
+    {
+      "name": "Toast",
+      "ats": "greenhouse",
+      "slug": "toast"
+    },
+    {
+      "name": "Truecaller",
+      "ats": "greenhouse",
+      "slug": "truecaller"
+    },
+    {
+      "name": "Twilio",
+      "ats": "greenhouse",
+      "slug": "twilio"
+    },
+    {
+      "name": "Yugabyte",
+      "ats": "greenhouse",
+      "slug": "yugabyte"
+    },
+    {
+      "name": "ZoomInfo",
+      "ats": "greenhouse",
+      "slug": "zoominfo"
+    },
+    {
+      "name": "Zscaler",
+      "ats": "greenhouse",
+      "slug": "zscaler"
+    },
+    {
+      "name": "Coupa",
+      "ats": "lever",
+      "slug": "coupa"
+    },
+    {
+      "name": "CRED",
+      "ats": "lever",
+      "slug": "cred"
+    },
+    {
+      "name": "FamPay",
+      "ats": "lever",
+      "slug": "fampay"
+    },
+    {
+      "name": "Jumpcloud",
+      "ats": "lever",
+      "slug": "jumpcloud"
+    },
+    {
+      "name": "Linkedin",
+      "ats": "lever",
+      "slug": "linkedin"
+    },
+    {
+      "name": "Meesho",
+      "ats": "lever",
+      "slug": "meesho"
+    },
+    {
+      "name": "Mindtickle",
+      "ats": "lever",
+      "slug": "mindtickle"
+    },
+    {
+      "name": "Nium",
+      "ats": "lever",
+      "slug": "nium"
+    },
+    {
+      "name": "Outreach",
+      "ats": "lever",
+      "slug": "outreach"
+    },
+    {
+      "name": "Paytm",
+      "ats": "lever",
+      "slug": "paytm"
+    },
+    {
+      "name": "Zeta",
+      "ats": "lever",
+      "slug": "zeta"
+    },
+    {
+      "name": "Continental",
+      "ats": "smartrecruiters",
+      "slug": "Continental"
+    },
+    {
+      "name": "Experian",
+      "ats": "smartrecruiters",
+      "slug": "Experian"
+    },
+    {
+      "name": "Freshworks",
+      "ats": "smartrecruiters",
+      "slug": "Freshworks"
+    },
+    {
+      "name": "Grab",
+      "ats": "smartrecruiters",
+      "slug": "Grab"
+    },
+    {
+      "name": "Mindtickle",
+      "ats": "smartrecruiters",
+      "slug": "Mindtickle"
+    },
+    {
+      "name": "Netskope",
+      "ats": "smartrecruiters",
+      "slug": "Netskope"
+    },
+    {
+      "name": "Nexthink",
+      "ats": "smartrecruiters",
+      "slug": "Nexthink"
+    },
+    {
+      "name": "Nobroker",
+      "ats": "smartrecruiters",
+      "slug": "Nobroker"
+    },
+    {
+      "name": "ServiceNow",
+      "ats": "smartrecruiters",
+      "slug": "ServiceNow"
+    },
+    {
+      "name": "Sutherland",
+      "ats": "smartrecruiters",
+      "slug": "Sutherland"
+    },
+    {
+      "name": "Swiggy",
+      "ats": "smartrecruiters",
+      "slug": "Swiggy"
+    },
+    {
+      "name": "Unacademy",
+      "ats": "smartrecruiters",
+      "slug": "Unacademy"
+    },
+    {
+      "name": "Upstox",
+      "ats": "smartrecruiters",
+      "slug": "Upstox"
+    },
+    {
+      "name": "Whatfix",
+      "ats": "smartrecruiters",
+      "slug": "Whatfix"
+    },
+    {
+      "name": "Accenture",
+      "ats": "workday",
+      "host": "accenture.wd103.myworkdayjobs.com",
+      "tenant": "accenture",
+      "site": "AccentureCareers"
+    },
+    {
+      "name": "Adobe",
+      "ats": "workday",
+      "host": "adobe.wd5.myworkdayjobs.com",
+      "tenant": "adobe",
+      "site": "external_experienced"
+    },
+    {
+      "name": "Analog Devices",
+      "ats": "workday",
+      "host": "analogdevices.wd1.myworkdayjobs.com",
+      "tenant": "analogdevices",
+      "site": "External"
+    },
+    {
+      "name": "Applied Materials",
+      "ats": "workday",
+      "host": "amat.wd1.myworkdayjobs.com",
+      "tenant": "amat",
+      "site": "External"
+    },
+    {
+      "name": "Autodesk",
+      "ats": "workday",
+      "host": "autodesk.wd1.myworkdayjobs.com",
+      "tenant": "autodesk",
+      "site": "Ext"
+    },
+    {
+      "name": "Cadence",
+      "ats": "workday",
+      "host": "cadence.wd1.myworkdayjobs.com",
+      "tenant": "cadence",
+      "site": "External_Careers"
+    },
+    {
+      "name": "Caterpillar",
+      "ats": "workday",
+      "host": "cat.wd5.myworkdayjobs.com",
+      "tenant": "cat",
+      "site": "CaterpillarCareers"
+    },
+    {
+      "name": "Citi",
+      "ats": "workday",
+      "host": "citi.wd5.myworkdayjobs.com",
+      "tenant": "citi",
+      "site": "2"
+    },
+    {
+      "name": "CrowdStrike",
+      "ats": "workday",
+      "host": "crowdstrike.wd5.myworkdayjobs.com",
+      "tenant": "crowdstrike",
+      "site": "crowdstrikecareers"
+    },
+    {
+      "name": "Equinix",
+      "ats": "workday",
+      "host": "equinix.wd1.myworkdayjobs.com",
+      "tenant": "equinix",
+      "site": "External"
+    },
+    {
+      "name": "Fidelity",
+      "ats": "workday",
+      "host": "fmr.wd1.myworkdayjobs.com",
+      "tenant": "fmr",
+      "site": "FidelityCareers"
+    },
+    {
+      "name": "Hitachi",
+      "ats": "workday",
+      "host": "hitachi.wd1.myworkdayjobs.com",
+      "tenant": "hitachi",
+      "site": "hitachi"
+    },
+    {
+      "name": "HP",
+      "ats": "workday",
+      "host": "hp.wd5.myworkdayjobs.com",
+      "tenant": "hp",
+      "site": "ExternalCareerSite"
+    },
+    {
+      "name": "Intel",
+      "ats": "workday",
+      "host": "intel.wd1.myworkdayjobs.com",
+      "tenant": "intel",
+      "site": "External"
+    },
+    {
+      "name": "Kyndryl",
+      "ats": "workday",
+      "host": "kyndryl.wd5.myworkdayjobs.com",
+      "tenant": "kyndryl",
+      "site": "KyndrylProfessionalCareers"
+    },
+    {
+      "name": "Lowes",
+      "ats": "workday",
+      "host": "lowes.wd5.myworkdayjobs.com",
+      "tenant": "lowes",
+      "site": "LWS_External_CS"
+    },
+    {
+      "name": "Mastercard",
+      "ats": "workday",
+      "host": "mastercard.wd1.myworkdayjobs.com",
+      "tenant": "mastercard",
+      "site": "CorporateCareers"
+    },
+    {
+      "name": "Morgan Stanley",
+      "ats": "workday",
+      "host": "ms.wd5.myworkdayjobs.com",
+      "tenant": "ms",
+      "site": "External"
+    },
+    {
+      "name": "Motorola Solutions",
+      "ats": "workday",
+      "host": "motorolasolutions.wd5.myworkdayjobs.com",
+      "tenant": "motorolasolutions",
+      "site": "Careers"
+    },
+    {
+      "name": "Nvidia",
+      "ats": "workday",
+      "host": "nvidia.wd5.myworkdayjobs.com",
+      "tenant": "nvidia",
+      "site": "NVIDIAExternalCareerSite"
+    },
+    {
+      "name": "PayPal",
+      "ats": "workday",
+      "host": "paypal.wd1.myworkdayjobs.com",
+      "tenant": "paypal",
+      "site": "jobs"
+    },
+    {
+      "name": "Philips",
+      "ats": "workday",
+      "host": "philips.wd3.myworkdayjobs.com",
+      "tenant": "philips",
+      "site": "jobs-and-careers"
+    },
+    {
+      "name": "Red Hat",
+      "ats": "workday",
+      "host": "redhat.wd5.myworkdayjobs.com",
+      "tenant": "redhat",
+      "site": "Jobs"
+    },
+    {
+      "name": "Salesforce",
+      "ats": "workday",
+      "host": "salesforce.wd12.myworkdayjobs.com",
+      "tenant": "salesforce",
+      "site": "External_Career_Site"
+    },
+    {
+      "name": "Shell",
+      "ats": "workday",
+      "host": "shell.wd3.myworkdayjobs.com",
+      "tenant": "shell",
+      "site": "ShellCareers"
+    },
+    {
+      "name": "State Street",
+      "ats": "workday",
+      "host": "statestreet.wd1.myworkdayjobs.com",
+      "tenant": "statestreet",
+      "site": "Global"
+    },
+    {
+      "name": "Target",
+      "ats": "workday",
+      "host": "target.wd5.myworkdayjobs.com",
+      "tenant": "target",
+      "site": "targetcareers"
+    },
+    {
+      "name": "Thomson Reuters",
+      "ats": "workday",
+      "host": "thomsonreuters.wd5.myworkdayjobs.com",
+      "tenant": "thomsonreuters",
+      "site": "External_Career_Site"
+    },
+    {
+      "name": "Visa",
+      "ats": "workday",
+      "host": "visa.wd5.myworkdayjobs.com",
+      "tenant": "visa",
+      "site": "Visa"
+    },
+    {
+      "name": "Warner Bros Discovery",
+      "ats": "workday",
+      "host": "warnerbros.wd5.myworkdayjobs.com",
+      "tenant": "warnerbros",
+      "site": "global"
+    },
+    {
+      "name": "Wells Fargo",
+      "ats": "workday",
+      "host": "wd1.myworkdaysite.com",
+      "tenant": "wf",
+      "site": "WellsFargoJobs"
+    },
+    {
+      "name": "Workday",
+      "ats": "workday",
+      "host": "workday.wd5.myworkdayjobs.com",
+      "tenant": "workday",
+      "site": "Workday"
+    },
+    {
+      "name": "Zoetis",
+      "ats": "workday",
+      "host": "zoetis.wd5.myworkdayjobs.com",
+      "tenant": "zoetis",
+      "site": "zoetis"
+    }
   ]
 }
