@@ -31,6 +31,17 @@ jobs:
       - name: Dry run against the live job feeds
         run: python3 bot/handler.py
 
+      - name: Show OIDC identity (debug)
+        run: |
+          TOKEN=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | python3 -c "import sys,json;print(json.load(sys.stdin)['value'])")
+          echo "$TOKEN" | cut -d. -f2 | python3 -c "
+          import sys, base64, json
+          p = sys.stdin.read().strip(); p += '=' * (-len(p) % 4)
+          c = json.loads(base64.urlsafe_b64decode(p))
+          print('sub:', c['sub']); print('aud:', c['aud'])"
+          echo "role: ${{ vars.AWS_ROLE_ARN }}"
+          
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
         with:
