@@ -279,11 +279,19 @@ def email_job_matches(job):
     return True
 
 
+EMAIL_STATS = {}
+
+
 def process_emails(t, errors):
     first_run = not seen(t, "seeded:email")
     sent = matched = 0
+    stats = {"new_emails": 0, "jobs_in_emails": 0, "matched": 0, "sent": 0, "first_run": first_run}
     for mid, received, subject, html in email_bridge.fetch_alert_emails(lambda k: seen(t, k)):
-        for j in email_bridge.jobs_from_html(html, received):
+        stats["new_emails"] += 1
+        found = email_bridge.jobs_from_html(html, received)
+        stats["jobs_in_emails"] += len(found)
+        print(json.dumps({"email": subject[:80], "jobs_found": len(found)}))
+        for j in found:
             if not email_job_matches(j):
                 continue
             matched += 1
@@ -297,6 +305,9 @@ def process_emails(t, errors):
         remember(t, f"msg:{mid}")
     if first_run:
         remember(t, "seeded:email")
+    stats["matched"], stats["sent"] = matched, sent
+    EMAIL_STATS.clear()
+    EMAIL_STATS.update(stats)
     return sent, matched
 
 
@@ -347,6 +358,10 @@ def lambda_handler(event=None, context=None, dry_run=False):
             errors.append(f"email: {type(e).__name__}: {e}")
 
     summary = {"companies": len(results), "matched": matched, "sent": sent, "errors": errors}
+    if email_bridge.enabled():
+        summary["email"] = dict(EMAIL_STATS) if EMAIL_STATS else "not run"
+    else:
+        summary["email"] = "off (GMAIL_ADDRESS or GMAIL_APP_PASSWORD not set)"
     print(json.dumps(summary))
     return summary
 
