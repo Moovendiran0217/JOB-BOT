@@ -35,12 +35,14 @@ ADZUNA_EVERY_MINUTES = int(os.environ.get("ADZUNA_EVERY_MINUTES", "15"))
 SCHEDULE_MINUTES = int(os.environ.get("SCHEDULE_MINUTES", "5"))
 WORKDAY_EVERY_MINUTES = int(os.environ.get("WORKDAY_EVERY_MINUTES", "15"))   # Workday rate-limits bursts   # how often EventBridge runs the bot
 MAX_AGE_DAYS = int(os.environ.get("MAX_AGE_DAYS", "1"))   # skip reposts and old jobs
+WORKDAY_WORKERS = int(os.environ.get("WORKDAY_WORKERS", "8"))   # Workday sites searched in parallel (each site still one at a time)
+DEADLINE = [float("inf")]   # stop starting new searches after this time, so the run always finishes and logs its summary
 UA = {"User-Agent": "devops-job-alert-bot/1.0"}
 
 
 def get_json(url):
     req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=20) as r:
+    with urllib.request.urlopen(req, timeout=12) as r:
         return json.loads(r.read().decode())
 
 
@@ -168,6 +170,8 @@ def workday(c):
         page = f"https://{c['host']}/en-US/{c['site']}"
     out, seen_paths = [], set()
     for role in ROLES:
+        if time.time() > DEADLINE[0]:
+            break                             # out of time: keep what we have, the next run continues
         body = json.dumps({"appliedFacets": {}, "limit": 20, "offset": 0, "searchText": role}).encode()
         d = workday_post(f"{base}/jobs", body)
         time.sleep(0.5)                       # space out searches to the same site
@@ -313,6 +317,9 @@ def process_emails(t, errors):
 
 # ---------- Entry point ----------
 def lambda_handler(event=None, context=None, dry_run=False):
+    if context is not None and hasattr(context, "get_remaining_time_in_millis"):
+        # leave 40 s for DynamoDB, Telegram, Gmail and the summary line
+        DEADLINE[0] = time.time() + context.get_remaining_time_in_millis() / 1000 - 40
     companies = json.load(open(os.path.join(HERE, "companies.json")))["companies"]
     if adzuna_due():
         companies = companies + [{"name": "Adzuna (job boards and company sites)", "ats": "adzuna", "slug": "in"}]
@@ -322,7 +329,7 @@ def lambda_handler(event=None, context=None, dry_run=False):
         workday_cos = []                      # Workday only every WORKDAY_EVERY_MINUTES
     with ThreadPoolExecutor(max_workers=12) as pool:
         results = list(pool.map(fetch_company, other_cos))
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=WORKDAY_WORKERS) as pool:
         results += list(pool.map(fetch_company, workday_cos))
 
     t = None if dry_run else table()
