@@ -35,7 +35,7 @@ ADZUNA_EVERY_MINUTES = int(os.environ.get("ADZUNA_EVERY_MINUTES", "15"))
 SCHEDULE_MINUTES = int(os.environ.get("SCHEDULE_MINUTES", "5"))
 WORKDAY_EVERY_MINUTES = int(os.environ.get("WORKDAY_EVERY_MINUTES", "15"))   # Workday rate-limits bursts   # how often EventBridge runs the bot
 MAX_AGE_DAYS = int(os.environ.get("MAX_AGE_DAYS", "1"))   # skip reposts and old jobs
-WORKDAY_WORKERS = int(os.environ.get("WORKDAY_WORKERS", "8"))   # Workday sites searched in parallel (each site still one at a time)
+WORKDAY_WORKERS = int(os.environ.get("WORKDAY_WORKERS", "6"))   # Workday sites searched in parallel (each site still one at a time)
 DEADLINE = [float("inf")]   # stop starting new searches after this time, so the run always finishes and logs its summary
 UA = {"User-Agent": "devops-job-alert-bot/1.0"}
 
@@ -99,16 +99,16 @@ def due(every, now=None):
 
 
 def workday_post(url, body):
-    """POST to Workday, waiting and retrying once if it says 'too many requests'."""
-    for attempt in range(2):
+    """POST to Workday, waiting and retrying when it is busy (429 too many requests, 5xx gateway errors)."""
+    for attempt in range(3):
         req = urllib.request.Request(url, data=body, method="POST",
                                      headers=dict(UA, **{"Content-Type": "application/json", "Accept": "application/json"}))
         try:
             with urllib.request.urlopen(req, timeout=15) as r:
                 return json.loads(r.read().decode())
         except urllib.error.HTTPError as e:
-            if e.code == 429 and attempt == 0:
-                time.sleep(3)
+            if e.code in (429, 500, 502, 503, 504) and attempt < 2 and time.time() < DEADLINE[0]:
+                time.sleep(3 * (attempt + 1))     # wait 3 s, then 6 s
                 continue
             raise
 
