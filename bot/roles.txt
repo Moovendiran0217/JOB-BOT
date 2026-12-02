@@ -1,6 +1,16 @@
 # Job titles to alert on, one per line (not case-sensitive).
 # A job matches when its title contains any line below.
 # "DevOps Engineer" also matches "Senior DevOps Engineer" and "DevOps Engineer II".
-Associate DevOps Engineer
+DevOps Engineer".
 DevOps Engineer
+DevOps Specialist
+DevOps Consultant
+DevSecOps Engineer
+Site Reliability Engineer
+SRE
 Cloud Engineer
+Cloud Operations Engineer
+AWS Engineer
+Azure Engineer
+Platform Engineer
+Kubernetes Engineer
