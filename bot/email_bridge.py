@@ -117,7 +117,7 @@ def body_html(msg):
 # ---------- Gmail ----------
 def fetch_alert_emails(already_seen):
     """Yield (message_id, received_date, html) for recent portal emails not handled before."""
-    imap = imaplib.IMAP4_SSL("imap.gmail.com", 993)
+    imap = imaplib.IMAP4_SSL("imap.gmail.com", 993, timeout=20)
     try:
         imap.login(GMAIL_ADDRESS, GMAIL_APP_PASSWORD)
         imap.select("INBOX", readonly=True)
