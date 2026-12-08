@@ -1,16 +1,14 @@
 # Job titles to alert on, one per line (not case-sensitive).
 # A job matches when its title contains any line below.
-# "DevOps Engineer" also matches "Senior DevOps Engineer" and "DevOps Engineer II".
-DevOps Engineer".
-DevOps Engineer
-DevOps Specialist
-DevOps Consultant
-DevSecOps Engineer
-Site Reliability Engineer
-SRE
-Cloud Engineer
-Cloud Operations Engineer
-AWS Engineer
-Azure Engineer
-Platform Engineer
-Kubernetes Engineer
+PHP Developer
+PHP Engineer
+Laravel Developer
+Laravel Engineer
+PHP Laravel Developer
+PHP/Laravel Developer
+Laravel PHP Developer
+Full Stack PHP Developer
+Backend PHP Developer
+Backend Developer PHP
+Software Developer PHP
+Software Engineer PHP

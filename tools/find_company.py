@@ -9,7 +9,7 @@ For a Workday link, open the company's careers page, click into the job list, an
 """
 import json, re, sys, urllib.request, urllib.parse
 
-UA = {"User-Agent": "devops-job-alert-bot/1.0"}
+UA = {"User-Agent": "job-alert-bot/1.0"}
 INDIA = re.compile(r"india|bengaluru|bangalore|chennai|coimbatore|hyderabad|pune|mumbai|gurugram|gurgaon|noida|delhi", re.I)
 
 

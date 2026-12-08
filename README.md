@@ -1,4 +1,6 @@
-# DevOps job alert bot
+# JOB-BOT
+
+A DevOps job alert bot.
 
 Sends a Telegram message within about 5 minutes of a company publishing a matching job.
 
@@ -6,7 +8,7 @@ Sends a Telegram message within about 5 minutes of a company publishing a matchi
 EventBridge Scheduler (every 5 min) ──► Lambda (Python) ──► 126 company career sites (Greenhouse, Lever, Ashby, SmartRecruiters, Workday)
                                             │           └──► Adzuna India search, every 15 min (optional)
                                             ├──► DynamoDB: remembers jobs already sent
-                                            └──► Telegram: one message per new job
+                                            └──► Telegram Bot API: one message per new job
 
 git push ──► GitHub Actions ──(OIDC, no keys)──► updates the Lambda code
 ```
@@ -25,17 +27,11 @@ Change a file, commit, push to `main`: GitHub Actions deploys it to Lambda in ab
 
 ---
 
-## Part A. Telegram bot and chat id
+## Part A. Telegram Bot API setup
 
-1. In Telegram open **@BotFather** → `/newbot` → copy the token.
-2. Open your bot (search its username), press **Start**, then send `hi`.
-3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` within a few minutes.
-4. Copy the number after `"chat":{"id":`. That's your chat id.
+Create a Telegram bot using [BotFather](https://core.telegram.org/bots#botfather) and get your bot token. Talk to your bot in Telegram to get your chat ID (send any message, then check the URL `https://api.telegram.org/bot<your-bot-token>/getUpdates` to find your chat ID in the JSON response).
 
-If the result is `{"ok":true,"result":[]}`:
-- You haven't messaged the bot yet, or you messaged a different bot. Press **Start** in *your* bot, send `hi`, reload the page.
-- Check that the token in the URL belongs to that bot (@BotFather → `/mybots`).
-- If a webhook was ever set, clear it: `https://api.telegram.org/bot<TOKEN>/deleteWebhook`, send `hi` again, reload.
+In Lambda environment variables, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`. The chat ID must be numeric and can be found in the URL mentioned above. Keep the bot token private.
 
 ## Part B. AWS setup in the console (once, region Mumbai `ap-south-1`)
 
@@ -73,8 +69,8 @@ If the result is `{"ok":true,"result":[]}`:
    | Key | Value |
    |---|---|
    | `TABLE_NAME` | `jobbot-seen` |
-   | `TELEGRAM_BOT_TOKEN` | your token |
-   | `TELEGRAM_CHAT_ID` | your chat id |
+   | `TELEGRAM_BOT_TOKEN` | your Telegram bot token |
+   | `TELEGRAM_CHAT_ID` | your chat ID |
 7. Test tab → event `{}` → Test. The log should end with `{"companies": 14, ..., "errors": []}`. The first run only remembers existing jobs (no messages).
 
 **B4. Keep logs cheap**
@@ -146,9 +142,9 @@ python3 tools/find_company.py https://hitachi.wd1.myworkdayjobs.com/hitachi
 
 Adzuna uses the same `roles.txt` and `locations.txt` as everything else. Its first search only remembers existing jobs, like the company feeds.
 
-## Part E. LinkedIn, Naukri, Indeed, Foundit, Instahyre alerts in Telegram (optional)
+## Part E. LinkedIn, Naukri, Indeed, Foundit, Instahyre alerts in WhatsApp (optional)
 
-The bot never logs in to these sites. It reads the **job-alert emails they send you**, picks out the jobs, filters them with `roles.txt` and `locations.txt`, and sends new ones to Telegram.
+The bot never logs in to these sites. It reads the **job-alert emails they send you**, picks out the jobs, filters them with `roles.txt` and `locations.txt`, and sends new ones to WhatsApp.
 
 **How fast:** as fast as each portal emails you. Their mobile-app push alerts are usually quicker, so keep those on too.
 
@@ -161,7 +157,7 @@ The bot never logs in to these sites. It reads the **job-alert emails they send 
 
 | Portal | Steps |
 |---|---|
-| LinkedIn | Jobs → search `DevOps Engineer` → location `Chennai` → **Date posted: Past 24 hours** → **Sort by: Most recent** → **Set alert**. Repeat for Bangalore, Coimbatore and `Cloud Engineer`. Then Jobs → Manage job alerts → email **on** |
+| LinkedIn | Jobs → search `Laravel Developer` → location `Chennai` → **Date posted: Past 24 hours** → **Sort by: Most recent** → **Set alert**. Repeat for Bangalore, Coimbatore and `PHP Developer`. Then Jobs → Manage job alerts → email **on** |
 | Naukri | Search with filters → **Freshness: Last 1 day** → **Create Job Alert** → email on |
 | Indeed | Search → **Date posted: Last 24 hours** → sort by **date** → **Get new jobs for this search** |
 | Foundit, Instahyre | Search with your role and city → create a job alert with email on |
@@ -181,7 +177,7 @@ Safest: use a **separate Gmail account** just for job alerts (point the portal a
 | `GMAIL_APP_PASSWORD` | the 16-character App Password (no spaces) |
 | `EMAIL_LOOKBACK_DAYS` | `2` |
 
-The first run only remembers the alert emails already in the inbox; after that, each new alert email's matching jobs go to Telegram. The bot only searches emails from linkedin.com, naukri.com, indeed.com, foundit.in and instahyre.com, opens them read-only, and never marks them as read.
+The first run only remembers the alert emails already in the inbox; after that, each new alert email's matching jobs go to WhatsApp. The bot only searches emails from linkedin.com, naukri.com, indeed.com, foundit.in and instahyre.com, opens them read-only, and never marks them as read.
 
 To stop: delete `GMAIL_APP_PASSWORD` from Lambda and revoke the App Password in your Google Account.
 
@@ -190,39 +186,42 @@ To stop: delete `GMAIL_APP_PASSWORD` from Lambda and revoke the App Password in 
 These push alerts are the fastest way to hear about LinkedIn and Naukri jobs. Use the same roles and cities as `roles.txt` and `locations.txt`.
 
 **LinkedIn (app)**
-1. Jobs → search `DevOps Engineer` → location `Chennai`.
+1. Jobs → search `Laravel Developer` → location `Chennai`.
 2. Filters: **Date posted: Past 24 hours**, **Sort by: Most recent**, Experience level: Associate / Mid-Senior.
 3. Turn on **Set alert** (job alert).
-4. Repeat for `Bangalore` and `Coimbatore`, then for `Cloud Engineer` and `Associate DevOps Engineer`.
+4. Repeat for `Bangalore` and `Coimbatore`, then search `PHP Developer` too.
 5. Me → Settings → Notifications → **Searching for a job** → Job alerts → **Push on**, Email on.
 6. Profile → Open to work → job titles and locations filled in (recruiters only).
 
 **Naukri (app)**
-1. Search `DevOps Engineer` → Location `Chennai, Bangalore, Coimbatore` → Experience `3` → Freshness **Last 1 day**.
+1. Search `Laravel Developer` → Location `Chennai, Bangalore, Coimbatore` → Experience `3` → Freshness **Last 1 day**.
 2. **Create Job Alert** (save the search) → email on.
 3. Profile → Settings → Notifications → job alerts and recruiter messages **on**; allow notifications for the Naukri app in phone settings.
 4. Update your profile (even one word) 2 to 3 times a week so you appear in recruiter searches.
 
 **Indeed (app)**
-1. Search `DevOps Engineer`, location `Chennai` → Date posted **Last 24 hours** → sort by **Date**.
+1. Search `PHP Developer`, location `Chennai` → Date posted **Last 24 hours** → sort by **Date**.
 2. **Get new jobs for this search** → notifications and email on. Repeat for your other cities and roles.
 
 **Foundit, Instahyre, Hirist**
 Search your role and city → create a job alert → turn on app and email notifications.
 
 **Phone settings (Android)**
-Settings → Apps → LinkedIn / Naukri / Telegram → Notifications **allowed**, Battery **Unrestricted**. Without this, alerts can arrive late.
+Settings → Apps → LinkedIn / Naukri / WhatsApp → Notifications **allowed**, Battery **Unrestricted**. Without this, alerts can arrive late.
 
-**Telegram bot chat**
-Pin the bot chat, give it its own notification sound, and make sure it isn't muted.
+**WhatsApp chat**
+Pin the WhatsApp Business chat and make sure notifications aren't muted.
 
 ## All Lambda environment variables
 
 | Key | Required | Value |
 |---|---|---|
 | `TABLE_NAME` | yes | `jobbot-seen` |
-| `TELEGRAM_BOT_TOKEN` | yes | from @BotFather |
-| `TELEGRAM_CHAT_ID` | yes | your id from @userinfobot |
+| `TELEGRAM_BOT_TOKEN` | yes | your Telegram bot token |
+| `TELEGRAM_CHAT_ID` | yes | your chat ID |
+| `WHATSAPP_TEMPLATE_NAME` | no | `job_alert` (approved template with five body variables) |
+| `WHATSAPP_LANG_CODE` | no | `en_US` (must match the template language) |
+| `WHATSAPP_API_VERSION` | no | `v27.0` |
 | `MAX_AGE_DAYS` | no | `1` (default): skip jobs posted more than about a day ago |
 | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | no | Part D |
 | `ADZUNA_EVERY_MINUTES` | no | `15` |
