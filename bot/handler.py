@@ -1,6 +1,6 @@
-"""JOB-BOT job alert bot.
+"""JOB-BOT PHP/Laravel job alert bot.
 Every few minutes: read public job-board feeds, keep the roles in roles.txt at the locations in locations.txt,
-and send each new one to WhatsApp exactly once.
+and send each new one to Telegram exactly once.
 Uses only the Python standard library plus boto3, which the AWS Lambda runtime already includes.
 """
 import json, os, re, time, urllib.error, urllib.request, urllib.parse
@@ -26,12 +26,8 @@ LOCATIONS = read_list("locations.txt")
 ROLE_PATTERNS = [re.compile(r"(?<![a-z])" + r"\s+".join(map(re.escape, r.split())) + r"(?![a-z])") for r in ROLES]
 
 TABLE = os.environ.get("TABLE_NAME", "")
-WHATSAPP_PHONE_NUMBER_ID = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "")
-WHATSAPP_ACCESS_TOKEN = os.environ.get("WHATSAPP_ACCESS_TOKEN", "")
-WHATSAPP_TO = os.environ.get("WHATSAPP_TO", "")
-WHATSAPP_TEMPLATE_NAME = os.environ.get("WHATSAPP_TEMPLATE_NAME", "job_alert")
-WHATSAPP_LANG_CODE = os.environ.get("WHATSAPP_LANG_CODE", "en_US")
-WHATSAPP_API_VERSION = os.environ.get("WHATSAPP_API_VERSION", "v27.0")
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 ADZUNA_APP_ID = os.environ.get("ADZUNA_APP_ID", "")      # optional: free key from developer.adzuna.com
 ADZUNA_APP_KEY = os.environ.get("ADZUNA_APP_KEY", "")
 ADZUNA_EVERY_MINUTES = int(os.environ.get("ADZUNA_EVERY_MINUTES", "15"))
@@ -247,44 +243,41 @@ def remember(t, key):
 
 
 # ---------- Notifications ----------
-def send_whatsapp(job):
-    """Send a WhatsApp-approved template with title, company, location, date and apply URL variables."""
-    payload = {
-        "messaging_product": "whatsapp",
-        "to": WHATSAPP_TO,
-        "type": "template",
-        "template": {
-            "name": WHATSAPP_TEMPLATE_NAME,
-            "language": {"code": WHATSAPP_LANG_CODE},
-            "components": [{"type": "body", "parameters": [
-                {"type": "text", "text": str(job.get("title", "Job"))[:200]},
-                {"type": "text", "text": str(job.get("company", "Unknown company"))[:200]},
-                {"type": "text", "text": str(job.get("location", "Not specified"))[:200]},
-                {"type": "text", "text": str(job.get("posted", "Not specified"))[:100]},
-                {"type": "text", "text": str(job.get("url", ""))[:1000]},
-            ]}],
-        },
-    }
-    req = urllib.request.Request(
-        f"https://graph.facebook.com/{WHATSAPP_API_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/messages",
-        data=json.dumps(payload).encode(), method="POST",
-        headers={"Authorization": f"Bearer {WHATSAPP_ACCESS_TOKEN}", "Content-Type": "application/json"},
-    )
+def esc(s):
+    return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def send_telegram(job):
+    """Send one HTML-formatted Telegram message for a matching job."""
+    message = (f"🚀 <b>{esc(job.get('title', 'Job'))}</b>\n"
+               f"🏢 {esc(job.get('company', 'Unknown company'))}\n"
+               f"📍 {esc(job.get('location', 'Not specified'))}\n"
+               f"🗓 {esc(job.get('posted', 'Not specified'))}\n"
+               f"🔗 {esc(job.get('url', ''))}")
+    data = urllib.parse.urlencode({
+        "chat_id": TELEGRAM_CHAT_ID,
+        "text": message,
+        "parse_mode": "HTML",
+        "disable_web_page_preview": "true",
+    }).encode()
+    req = urllib.request.Request(f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage", data=data)
     try:
         with urllib.request.urlopen(req, timeout=10) as response:
-            response.read()
+            result = json.loads(response.read().decode())
+        if not result.get("ok"):
+            raise RuntimeError(result.get("description", "Telegram rejected the message"))
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", errors="replace")[:500]
-        raise RuntimeError(f"WhatsApp API HTTP {e.code}: {detail}") from e
+        raise RuntimeError(f"Telegram API HTTP {e.code}: {detail}") from e
 
 
 def notify(job, errors):
-    """Send one job to WhatsApp. Returns True when the API accepts it."""
+    """Send one job to Telegram. Returns True when Telegram accepts it."""
     try:
-        send_whatsapp(job)
+        send_telegram(job)
         return True
     except Exception as e:
-        errors.append(f"whatsapp: {type(e).__name__}: {e}")
+        errors.append(f"telegram: {type(e).__name__}: {e}")
         return False
 
 
@@ -337,7 +330,7 @@ def process_emails(t, errors):
 # ---------- Entry point ----------
 def lambda_handler(event=None, context=None, dry_run=False):
     if context is not None and hasattr(context, "get_remaining_time_in_millis"):
-        # leave 40 s for DynamoDB, WhatsApp, Gmail and the summary line
+        # leave 40 s for DynamoDB, Telegram, Gmail and the summary line
         DEADLINE[0] = time.time() + context.get_remaining_time_in_millis() / 1000 - 40
     companies = json.load(open(os.path.join(HERE, "companies.json")))["companies"]
     if adzuna_due():
