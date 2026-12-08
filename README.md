@@ -85,7 +85,7 @@ CloudWatch → Log groups → `/aws/lambda/jobbot` → Actions → Edit retentio
 ## Part C. GitHub Actions deploy with OIDC (no access keys)
 
 **C1. Repo**
-Create a GitHub repo (for example `devops-job-bot`) and push this folder to `main`.
+Create a GitHub repo (for example `JOB-BOT`) and push this folder to `main`.
 
 **C2. Trust GitHub in AWS (once per AWS account)**
 IAM → Identity providers → Add provider → **OpenID Connect**
@@ -94,7 +94,7 @@ IAM → Identity providers → Add provider → **OpenID Connect**
 
 **C3. Deploy role**
 1. IAM → Roles → Create role → **Web identity** → provider `token.actions.githubusercontent.com`, audience `sts.amazonaws.com`.
-2. GitHub organization: `Prasanth1404`, repository: `devops-job-bot`, branch: `main` → Next.
+2. GitHub organization: `Prasanth1404`, repository: `JOB-BOT`, branch: `main` → Next.
 3. Skip managed policies → name `github-jobbot-deploy` → Create.
 4. Open the role → Create inline policy → JSON:
    ```json

@@ -1,4 +1,4 @@
-name: Deploy job bot
+name: Deploy JOB-BOT
 
 on:
   push:
