@@ -1,14 +1,12 @@
 # JOB-BOT
 
-A DevOps job alert bot.
-
-Sends a Telegram message within about 5 minutes of a company publishing a matching job.
+Finds PHP and Laravel developer jobs in Chennai, Bangalore/Bengaluru, and Coimbatore, then sends new matches to WhatsApp.
 
 ```
 EventBridge Scheduler (every 5 min) ──► Lambda (Python) ──► 126 company career sites (Greenhouse, Lever, Ashby, SmartRecruiters, Workday)
                                             │           └──► Adzuna India search, every 15 min (optional)
                                             ├──► DynamoDB: remembers jobs already sent
-                                            └──► Telegram Bot API: one message per new job
+                                            └──► WhatsApp Cloud API: one template message per new job
 
 git push ──► GitHub Actions ──(OIDC, no keys)──► updates the Lambda code
 ```
@@ -23,15 +21,19 @@ git push ──► GitHub Actions ──(OIDC, no keys)──► updates the Lam
 | `bot/email_bridge.py` | Reads portal alert emails (Part E) |
 | `tools/find_company.py` | Looks up a company and prints the line to add to `companies.json` |
 
-Change a file, commit, push to `main`: GitHub Actions deploys it to Lambda in about a minute.
+The current title filters are in `bot/roles.txt`; locations are in `bot/locations.txt`. Change a file, commit, and push to `master`: GitHub Actions deploys code changes to Lambda.
 
 ---
 
-## Part A. Telegram Bot API setup
+## Part A. WhatsApp Cloud API setup
 
-Create a Telegram bot using [BotFather](https://core.telegram.org/bots#botfather) and get your bot token. Talk to your bot in Telegram to get your chat ID (send any message, then check the URL `https://api.telegram.org/bot<your-bot-token>/getUpdates` to find your chat ID in the JSON response).
+1. Create a Meta developer app, add the WhatsApp product, and connect a WhatsApp Business phone number. Follow [Meta's WhatsApp Business Platform guide](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview).
+2. From the WhatsApp API setup page, copy the **Phone Number ID**. Create a durable access token with WhatsApp messaging access; do not use an expiring temporary test token for the scheduled bot.
+3. In WhatsApp Manager, create and get approval for a template named `job_alert`, language `en_US`, with one body containing five placeholders in this order: job title, company, location, posted date, and apply URL. For example: `New PHP/Laravel job: {{1}} at {{2}}. Location: {{3}}. Posted: {{4}}. Apply: {{5}}`.
+4. Make sure the recipient has opted in to receive WhatsApp messages from your business. Use the recipient number in international format, digits only, including country code.
+5. Add `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, and `WHATSAPP_TO` to the Lambda environment variables. The template name and language default to `job_alert` and `en_US`.
 
-In Lambda environment variables, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`. The chat ID must be numeric and can be found in the URL mentioned above. Keep the bot token private.
+The bot sends approved template messages through Meta's `/messages` API. Template messages are used for scheduled alerts outside an open customer-service conversation. See [Meta's template documentation](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-hsm).
 
 ## Part B. AWS setup in the console (once, region Mumbai `ap-south-1`)
 
@@ -69,9 +71,13 @@ In Lambda environment variables, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`
    | Key | Value |
    |---|---|
    | `TABLE_NAME` | `jobbot-seen` |
-   | `TELEGRAM_BOT_TOKEN` | your Telegram bot token |
-   | `TELEGRAM_CHAT_ID` | your chat ID |
-7. Test tab → event `{}` → Test. The log should end with `{"companies": 14, ..., "errors": []}`. The first run only remembers existing jobs (no messages).
+   | `WHATSAPP_PHONE_NUMBER_ID` | from Meta WhatsApp API Setup |
+   | `WHATSAPP_ACCESS_TOKEN` | durable Meta access token |
+   | `WHATSAPP_TO` | opted-in recipient number, international digits only |
+   | `WHATSAPP_TEMPLATE_NAME` | `job_alert` (optional if using this default) |
+   | `WHATSAPP_LANG_CODE` | `en_US` (optional if using this default) |
+   | `WHATSAPP_API_VERSION` | `v27.0` (optional if using this default) |
+7. Test tab → event `{}` → Test. Check CloudWatch for the JSON summary and any errors. On the first run against a fresh DynamoDB table, the bot remembers current matching jobs without sending them; later runs alert on newly found jobs.
 
 **B4. Keep logs cheap**
 CloudWatch → Log groups → `/aws/lambda/jobbot` → Actions → Edit retention → **1 week**.
@@ -85,7 +91,7 @@ CloudWatch → Log groups → `/aws/lambda/jobbot` → Actions → Edit retentio
 ## Part C. GitHub Actions deploy with OIDC (no access keys)
 
 **C1. Repo**
-Create a GitHub repo (for example `JOB-BOT`) and push this folder to `main`.
+This project is hosted at [Moovendiran0217/JOB-BOT](https://github.com/Moovendiran0217/JOB-BOT) and deploys from the `master` branch.
 
 **C2. Trust GitHub in AWS (once per AWS account)**
 IAM → Identity providers → Add provider → **OpenID Connect**
@@ -94,7 +100,7 @@ IAM → Identity providers → Add provider → **OpenID Connect**
 
 **C3. Deploy role**
 1. IAM → Roles → Create role → **Web identity** → provider `token.actions.githubusercontent.com`, audience `sts.amazonaws.com`.
-2. GitHub organization: `Prasanth1404`, repository: `JOB-BOT`, branch: `main` → Next.
+2. GitHub owner: `Moovendiran0217`, repository: `JOB-BOT`, branch: `master` → Next. The OIDC subject must be `repo:Moovendiran0217/JOB-BOT:ref:refs/heads/master`.
 3. Skip managed policies → name `github-jobbot-deploy` → Create.
 4. Open the role → Create inline policy → JSON:
    ```json
@@ -110,11 +116,11 @@ IAM → Identity providers → Add provider → **OpenID Connect**
    Name it `deploy-jobbot`. Copy the role **ARN**.
 
 **C4. Tell GitHub the role**
-Repo → Settings → Secrets and variables → Actions → **Variables** tab → New variable
-`AWS_ROLE_ARN` = the role ARN from C3.
+Repo → Settings → Secrets and variables → Actions → **Secrets** tab → New repository secret:
+`AWS_ROLE_ARN` = the role ARN from C3. The workflow reads this value from GitHub Actions secrets.
 
 **C5. Test**
-Repo → Actions → **Deploy job bot** → Run workflow. All steps green means the Lambda now runs your latest code.
+Repo → Actions → **Deploy JOB-BOT** → Run workflow. All steps green means Lambda received the latest code. A push to `master` that changes `bot/**` also triggers deployment.
 
 ## Adding companies (towards 500+)
 
@@ -217,8 +223,9 @@ Pin the WhatsApp Business chat and make sure notifications aren't muted.
 | Key | Required | Value |
 |---|---|---|
 | `TABLE_NAME` | yes | `jobbot-seen` |
-| `TELEGRAM_BOT_TOKEN` | yes | your Telegram bot token |
-| `TELEGRAM_CHAT_ID` | yes | your chat ID |
+| `WHATSAPP_PHONE_NUMBER_ID` | yes | Meta WhatsApp API Setup page |
+| `WHATSAPP_ACCESS_TOKEN` | yes | durable Meta access token |
+| `WHATSAPP_TO` | yes | opted-in recipient phone number, international digits only |
 | `WHATSAPP_TEMPLATE_NAME` | no | `job_alert` (approved template with five body variables) |
 | `WHATSAPP_LANG_CODE` | no | `en_US` (must match the template language) |
 | `WHATSAPP_API_VERSION` | no | `v27.0` |
