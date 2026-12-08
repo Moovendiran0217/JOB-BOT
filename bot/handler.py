@@ -31,6 +31,7 @@ TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 ADZUNA_APP_ID = os.environ.get("ADZUNA_APP_ID", "")      # optional: free key from developer.adzuna.com
 ADZUNA_APP_KEY = os.environ.get("ADZUNA_APP_KEY", "")
 ADZUNA_EVERY_MINUTES = int(os.environ.get("ADZUNA_EVERY_MINUTES", "15"))
+ADZUNA_LOCATIONS = ("Tamil Nadu", "Kerala", "Hyderabad", "Bangalore")
 SCHEDULE_MINUTES = int(os.environ.get("SCHEDULE_MINUTES", "5"))
 WORKDAY_EVERY_MINUTES = int(os.environ.get("WORKDAY_EVERY_MINUTES", "15"))   # Workday rate-limits bursts   # how often EventBridge runs the bot
 MAX_AGE_DAYS = int(os.environ.get("MAX_AGE_DAYS", "1"))   # skip reposts and old jobs
@@ -124,7 +125,8 @@ def adzuna():
     """Search Adzuna India: one request per location, newest first, last 2 days."""
     words = " ".join(sorted({w for r in ROLES for w in r.split() if w not in ("engineer", "associate")}))
     out = []
-    for loc in LOCATIONS:
+    # Search broad regions so expanding the title/location filter doesn't create dozens of API calls.
+    for loc in ADZUNA_LOCATIONS:
         q = urllib.parse.urlencode({
             "app_id": ADZUNA_APP_ID, "app_key": ADZUNA_APP_KEY, "results_per_page": 50,
             "what_or": words, "where": loc, "max_days_old": MAX_AGE_DAYS, "sort_by": "date",

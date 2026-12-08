@@ -1,6 +1,6 @@
 # JOB-BOT
 
-Finds PHP and Laravel developer jobs in Chennai, Bangalore/Bengaluru, and Coimbatore, then sends new matches to Telegram.
+Finds PHP and Laravel developer jobs across Tamil Nadu and Kerala, plus Hyderabad and Bangalore/Bengaluru, then sends new matches to Telegram.
 
 ```
 EventBridge Scheduler (every 5 min) ──► Lambda (Python) ──► 126 company career sites (Greenhouse, Lever, Ashby, SmartRecruiters, Workday)
@@ -141,7 +141,7 @@ python3 tools/find_company.py https://hitachi.wd1.myworkdayjobs.com/hitachi
    | `ADZUNA_EVERY_MINUTES` | `15` (raise to `30` if Adzuna ever returns rate-limit errors) |
 4. Lambda → Test. Adzuna runs only on runs whose minute falls in its slot (0, 15, 30, 45), so check the logs over the next 15 minutes for `Adzuna` in the results.
 
-Adzuna uses the same `roles.txt` and `locations.txt` as everything else. Its first search only remembers existing jobs, like the company feeds.
+Adzuna searches Tamil Nadu, Kerala, Hyderabad, and Bangalore, then applies the same role, location, and freshness filters. Its first search only remembers existing jobs, like the company feeds.
 
 ## Part E. LinkedIn, Naukri, Indeed, Foundit, Instahyre alerts in Telegram (optional)
 
@@ -230,7 +230,8 @@ Pin the bot chat and make sure notifications aren't muted.
 
 ```bash
 # example: also watch Hyderabad
-echo "Hyderabad" >> bot/locations.txt
+# Add another city to the alert locations
+echo "Tiruchirappalli" >> bot/locations.txt
 git add bot/locations.txt
 git commit -m "Watch Hyderabad"
 git push
